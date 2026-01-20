@@ -1,0 +1,23 @@
+[package]
+name = "zcd_core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+asusd = { path = "../asusctl/asusd" }
+rog_anime = { package = "rog_anime", path = "../asusctl/rog-anime" }
+rog_profiles = { package = "rog_profiles", path = "../asusctl/rog-profiles" }
+rog_aura = { package = "rog_aura", path = "../asusctl/rog-aura" }
+rog_dbus = { package = "rog_dbus", path = "../asusctl/rog-dbus" }
+rog_platform = { package = "rog_platform", path = "../asusctl/rog-platform" }
+rog_slash = { package = "rog_slash", path = "../asusctl/rog-slash" }
+zbus = { version = "5.13.1", features = ["tokio"] }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+log = "0.4"
+rand = "0.9.2"
+toml = "0.9.11"
+directories = "6.0.0"
+

@@ -1,0 +1,29 @@
+# Maintainer: Your Name <your.email@example.com>
+pkgname=zephyrus-control-deck
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A complete Armoury Crate replacement for Linux on ASUS laptops."
+arch=('x86_64')
+url="https://github.com/your-repo/zephyrus-control-deck"
+license=('MIT')
+depends=('webkit2gtk' 'gtk3' 'libappindicator-gtk3' 'openssl' 'librsvg')
+makedepends=('cargo' 'nodejs' 'npm' 'pnpm')
+source=("$pkgname-$pkgver.tar.gz") # Assuming tarball release
+sha256sums=('SKIP')
+
+build() {
+    cd "$pkgname-$pkgver/ui"
+    pnpm install
+    pnpm tauri build
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -Dm755 "ui/src-tauri/target/release/zephyrus-control-deck" "$pkgdir/usr/bin/zephyrus-control-deck"
+
+    # Install Udev rules
+    install -Dm644 "scripts/install-udev-rules.sh" "$pkgdir/usr/share/zephyrus-control-deck/install_rules.sh"
+
+    # Desktop File
+    # (Create .desktop file if not exists)
+}

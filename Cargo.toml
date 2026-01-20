@@ -1,0 +1,7 @@
+[workspace]
+members = [
+  "core",
+  "ui/src-tauri"
+]
+resolver = "2"
+exclude = ["asusctl"]

@@ -1,0 +1,3 @@
+[submodule "asusctl"]
+	path = asusctl
+	url = https://gitlab.com/asus-linux/asusctl
