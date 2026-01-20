@@ -31,7 +31,7 @@ impl FanControlModule {
     fn connect_dbus(&self) -> Result<()> {
         let mut c_proxy = self.curve_proxy.lock().unwrap();
         let mut p_proxy = self.platform_proxy.lock().unwrap();
-        
+
         if c_proxy.is_some() && p_proxy.is_some() {
             return Ok(());
         }
@@ -57,7 +57,7 @@ impl FanControlModule {
                     }
                     Err(e) => error!("Failed to create PlatformProxy: {}", e),
                 }
-                
+
                 Ok(())
             }
             Err(e) => {
@@ -112,6 +112,16 @@ impl FanControlModule {
         }
         0
     }
+
+    fn read_cpu_temp(&self) -> f64 {
+        // Try standard thermal_zone0
+        if let Ok(content) = std::fs::read_to_string("/sys/class/thermal/thermal_zone0/temp") {
+            if let Ok(temp) = content.trim().parse::<f64>() {
+                return temp / 1000.0;
+            }
+        }
+        0.0
+    }
 }
 
 impl FeatureModule for FanControlModule {
@@ -129,16 +139,25 @@ impl FeatureModule for FanControlModule {
         let p_proxy = self.platform_proxy.lock().unwrap();
         // Fetch current profile if possible
         let mode = if let Some(proxy) = p_proxy.as_ref() {
-            // Try to get prop? This is blocking, might be slow.
-            // For now just return "Connected"
-            "Performance (DBus)"
+            // Try to decide which profile is relevant (AC or Battery)
+            // Ideally check on_ac/on_battery
+            // For simplicity, we just try to read the "on_ac" profile as a default "Current Mode"
+            if let Ok(profile) = proxy.platform_profile_on_ac() {
+                 format!("{:?}", profile)
+            } else {
+                 "Unknown".to_string()
+            }
         } else {
-            "Mock"
+            "Mock".to_string()
         };
+
+        let cpu_temp = self.read_cpu_temp();
 
         json!({
             "connected": p_proxy.is_some(),
-            "mode": mode
+            "mode": mode,
+            "cpu_temp": cpu_temp,
+            "gpu_temp": cpu_temp // Fallback to CPU temp for now if GPU not found
         })
     }
 
@@ -159,14 +178,14 @@ impl FeatureModule for FanControlModule {
                 let proxy_guard = self.curve_proxy.lock().unwrap();
                 if let Some(proxy) = proxy_guard.as_ref() {
                     let fan_name = data["fan_name"].as_str().unwrap_or("cpu");
-                    
+
                     let fan_type = match fan_name.to_lowercase().as_str() {
                         "cpu" | "cpu_fan" => FanCurvePU::CPU,
                         "gpu" | "gpu_fan" => FanCurvePU::GPU,
                         "mid" | "mid_fan" => FanCurvePU::MID,
                         _ => FanCurvePU::CPU,
                     };
-                    
+
                     let mut curve_data = CurveData::default();
                     curve_data.fan = fan_type;
                     curve_data.temp = temps;
@@ -174,7 +193,7 @@ impl FeatureModule for FanControlModule {
                     curve_data.enabled = true;
 
                     // Assuming current profile for apply. Ideally we fetch current profile first.
-                    let profile = PlatformProfile::Performance; 
+                    let profile = PlatformProfile::Performance;
 
                     match proxy.set_fan_curve(profile, curve_data) {
                         Ok(_) => info!("Curve applied successfully via DBus!"),
@@ -188,18 +207,18 @@ impl FeatureModule for FanControlModule {
             "set_mode" => {
                 let mode_str = data["mode"].as_str().unwrap_or("Performance");
                 info!("Mode set request: {}", mode_str);
-                
+
                 let proxy_guard = self.platform_proxy.lock().unwrap();
                 if let Some(proxy) = proxy_guard.as_ref() {
                     let profile = match mode_str.to_lowercase().as_str() {
                         "silent" | "quiet" => PlatformProfile::Quiet,
                         "performance" | "balanced" => PlatformProfile::Performance,
-                        "turbo" | "performance_max" => PlatformProfile::Performance, // Mapping turbo to Performance if strict enum logic requires it, but platform enum usually has Turbo/Performance? 
-                        // asusctl rog-platform defines: Quiet, Balanced, Performance. 
+                        "turbo" | "performance_max" => PlatformProfile::Performance, // Mapping turbo to Performance if strict enum logic requires it, but platform enum usually has Turbo/Performance?
+                        // asusctl rog-platform defines: Quiet, Balanced, Performance.
                         // Wait, check PlatformProfile definition.
                         _ => PlatformProfile::Performance,
                     };
-                    
+
                     // Try to apply to both AC and Battery for consistency in this simplified UI
                     let _ = proxy.set_platform_profile_on_ac(profile);
                     let _ = proxy.set_platform_profile_on_battery(profile);
